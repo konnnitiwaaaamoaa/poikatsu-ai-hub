@@ -457,6 +457,19 @@ t.deadline&&
 t.deadline<today&&
 statusOf(t)!=="完了"
 );
+// 期限間近の案件を抽出
+const upcoming=tasks.filter(t=>{
+if(!t.deadline||statusOf(t)==="完了")return false;
+
+const deadlineDate=new Date(t.deadline+"T00:00:00");
+const todayDate=new Date(today+"T00:00:00");
+
+const diff=Math.ceil(
+(deadlineDate-todayDate)/86400000
+);
+
+return diff>=0&&diff<=3;
+});
 
 const highPriority=tasks.filter(t=>
 (t.priority||"中")==="高"&&
@@ -504,12 +517,36 @@ services.find(s=>String(s.id)===bestService[0])?.name||"サービス未登録";
 
 result+=`<p>ポイント実績トップ：${safe(name)}（${bestService[1].toLocaleString()} pt）</p>`;
 }
+// 期限間近案件の表示
+let upcomingHTML="";
+
+if(upcoming.length){
+upcomingHTML=`
+<h3>期限間近の案件</h3>
+<ul>
+${upcoming.map(t=>{
+return `<li>
+${safe(t.name)}
+（期限：${safe(t.deadline)}）
+</li>`;
+}).join("")}
+</ul>`;
+}else{
+upcomingHTML=`
+<h3>期限間近の案件</h3>
+<p>現在、3日以内に期限を迎える未完了案件はありません。</p>`;
+}
 
 let recommendations=[];
 
 if(overdue.length){
 recommendations.push(
 "期限切れの案件を確認し、対応できるものから整理しましょう。"
+);
+}
+if(upcoming.length){
+recommendations.push(
+"3日以内に期限を迎える案件があります。期限と進捗を確認しましょう。"
 );
 }
 
@@ -543,7 +580,10 @@ recommendations.push(
 );
 }
 
-document.getElementById("aiAnalysisResult").innerHTML=result;
+document.getElementById("aiAnalysisResult").innerHTML=
+result+serviceShareHTML+upcomingHTML;
+
+
 
 document.getElementById("aiRecommendations").innerHTML=
 "<ul>"+recommendations.map(r=>`<li>${safe(r)}</li>`).join("")+"</ul>";
@@ -722,7 +762,37 @@ serviceTotals[key]=(serviceTotals[key]||0)+Number(p.value||0);
 });
 
 const serviceRows=Object.entries(serviceTotals);
+const datedTotalPoints=datedPoints.reduce(
+(sum,p)=>sum+Number(p.value||0),0
+);
 
+const serviceShare=serviceRows.map(([id,total])=>{
+const name=id==="未指定"?"サービス未指定":
+services.find(s=>String(s.id)===id)?.name||"サービス未登録";
+
+const percentage=datedTotalPoints>0?
+Math.round(total/datedTotalPoints*100):0;
+
+return {name,total,percentage};
+}).sort((a,b)=>b.total-a.total);
+let serviceShareHTML="";
+
+if(serviceShare.length){
+serviceShareHTML=`
+<h3>サービス別ポイント構成比</h3>
+<ul>
+${serviceShare.map(s=>`
+<li>
+${safe(s.name)}：
+${s.percentage}%（${s.total.toLocaleString()} pt）
+</li>
+`).join("")}
+</ul>`;
+}else{
+serviceShareHTML=`
+<h3>サービス別ポイント構成比</h3>
+<p class="small">日付付きのポイント記録はまだありません。</p>`;
+}
 document.getElementById("serviceAnalytics").innerHTML=
 serviceRows.length?
 serviceRows.map(([id,total])=>{
