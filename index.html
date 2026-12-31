@@ -2,82 +2,112 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Poikatsu AI Hub</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poikatsu AI Hub Ver.2</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101522;color:#edf1fa;font-family:Arial,sans-serif}
 header{padding:22px 5%;background:#192235;border-bottom:1px solid #303c50}
 header h1{margin:0;font-size:23px}
-header p{color:#9eacc2;margin:8px 0 0}
-main{max-width:1100px;margin:auto;padding:25px 5%}
+header p,.small{color:#a8b5c9;font-size:13px}
+main{max-width:1150px;margin:auto;padding:24px 5%}
 h2{font-size:18px;margin-top:30px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
-.card,.panel{background:#1b2639;border:1px solid #303c50;border-radius:12px;padding:18px}
-.small{color:#a8b5c9;font-size:13px}
-.number{font-size:27px;font-weight:bold;margin-top:12px}
-input,select,button{padding:11px;border-radius:7px;border:1px solid #46536a;background:#111b2c;color:white;font-size:14px}
-input,select{max-width:100%;width:100%}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.card,.panel{background:#1b2639;border:1px solid #303c50;border-radius:12px;padding:17px}
+.number{font-size:26px;font-weight:bold;margin-top:10px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+input,select,textarea,button{width:100%;padding:11px;border-radius:7px;border:1px solid #46536a;background:#111b2c;color:white;font-size:14px}
+textarea{resize:vertical;min-height:70px}
 button{background:#3769d6;border:0;cursor:pointer}
 button:hover{opacity:.85}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
-th,td{padding:12px 7px;text-align:left;border-bottom:1px solid #344057}
+.secondary{background:#34445d}
+.danger{background:#963b4c}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+.actions button{width:auto}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+th,td{text-align:left;padding:12px 7px;border-bottom:1px solid #344057;vertical-align:top}
 th{color:#aab9d0}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.danger{background:#8e3544}
-.tag{color:#8fc4ff}
-footer{color:#8493a9;font-size:12px;padding:30px 0}
-@media(max-width:500px){table{font-size:11px}th,td{padding:9px 3px}}
+.tag{display:inline-block;padding:4px 8px;background:#273d5c;border-radius:5px;font-size:11px}
+.ok{background:#194c3d;color:#9af0c6}
+.warn{background:#58451d;color:#ffe09a}
+.muted{color:#a8b5c9}
+a{color:#8fc4ff}
+footer{padding:30px 0;color:#8493a9;font-size:12px}
+@media(max-width:600px){table{font-size:11px}th,td{padding:9px 4px}.wide{overflow-x:auto}}
 </style>
 </head>
 <body>
 <header>
 <h1>✦ Poikatsu AI Hub</h1>
-<p>ポイント活動を一元管理する個人用ダッシュボード</p>
+<p>Personal Point Activity Management System / Version 2.0</p>
 </header>
 <main>
 <h2>ダッシュボード</h2>
 <section class="cards">
-<div class="card">
-<div class="small">登録サービス数</div>
-<div class="number" id="serviceCount">0</div>
-</div>
-<div class="card">
-<div class="small">登録案件数</div>
-<div class="number" id="taskCount">0</div>
-</div>
-<div class="card">
-<div class="small">獲得ポイント合計</div>
-<div class="number" id="totalPoints">0 pt</div>
-</div>
-<div class="card">
-<div class="small">完了案件数</div>
-<div class="number" id="doneCount">0</div>
-</div>
+<div class="card"><div class="small">登録サービス</div><div class="number" id="serviceCount">0</div></div>
+<div class="card"><div class="small">登録案件</div><div class="number" id="taskCount">0</div></div>
+<div class="card"><div class="small">獲得ポイント</div><div class="number" id="totalPoints">0 pt</div></div>
+<div class="card"><div class="small">完了案件</div><div class="number" id="doneCount">0</div></div>
 </section>
 
-<h2>サービス管理</h2>
+<h2>サービス登録・編集</h2>
 <section class="panel">
+<input type="hidden" id="editId">
 <div class="form">
 <input id="serviceName" placeholder="サービス名">
-<input id="serviceUrl" placeholder="公式サイトURL（任意）">
-<button onclick="addService()">サービスを登録</button>
+<input id="serviceUrl" placeholder="公式URL（任意）">
+<select id="serviceCategory">
+<option value="未分類">カテゴリーを選択</option>
+<option>アンケート</option>
+<option>ポイントサイト</option>
+<option>買い物・ショッピング</option>
+<option>学習・教育</option>
+<option>その他</option>
+</select>
+<input id="serviceAge" placeholder="最低利用年齢（例：18歳・未確認）">
+<select id="serviceTerms">
+<option value="未確認">規約確認：未確認</option>
+<option value="確認済み">規約確認：確認済み</option>
+<option value="利用対象外">利用対象外</option>
+</select>
+<textarea id="serviceMemo" placeholder="利用条件・メモ"></textarea>
 </div>
-<div id="serviceList"></div>
+<div class="actions" style="margin-top:12px">
+<button onclick="saveService()">保存する</button>
+<button class="secondary" onclick="resetForm()">入力をクリア</button>
+</div>
+<p class="small">登録前に公式の利用条件を確認してください。年齢条件を満たさないサービスは利用対象外として管理してください。</p>
+</section>
+
+<h2>サービス一覧</h2>
+<section class="panel">
+<div class="form">
+<input id="searchService" placeholder="サービス名で検索" oninput="render()">
+<select id="filterCategory" onchange="render()">
+<option value="">すべてのカテゴリー</option>
+<option>アンケート</option>
+<option>ポイントサイト</option>
+<option>買い物・ショッピング</option>
+<option>学習・教育</option>
+<option>その他</option>
+<option>未分類</option>
+</select>
+</div>
+<div class="wide" id="serviceList"></div>
 </section>
 
 <h2>案件管理</h2>
 <section class="panel">
 <div class="form">
 <input id="taskName" placeholder="案件名">
-<select id="taskService">
-<option value="">サービスを選択</option>
-</select>
-<input id="taskPoints" type="number" min="0" placeholder="ポイント数">
+<select id="taskService"><option value="">サービスを選択</option></select>
+<input id="taskPoints" type="number" min="0" placeholder="予定ポイント">
+<input id="taskDeadline" type="date">
+</div>
+<div class="actions" style="margin-top:10px">
 <button onclick="addTask()">案件を登録</button>
 </div>
-<div id="taskList"></div>
+<div class="wide" id="taskList"></div>
 </section>
 
 <h2>ポイント記録</h2>
@@ -85,140 +115,187 @@ footer{color:#8493a9;font-size:12px;padding:30px 0}
 <div class="form">
 <input id="pointAmount" type="number" min="1" placeholder="獲得ポイント">
 <input id="pointMemo" placeholder="内容・メモ">
+</div>
+<div class="actions" style="margin-top:10px">
 <button onclick="addPoints()">記録する</button>
 </div>
-<div id="pointList"></div>
+<div class="wide" id="pointList"></div>
 </section>
 
-<h2>AI機能（開発予定）</h2>
+<h2>データのバックアップ</h2>
 <section class="panel">
-<p>現在は管理機能の基本部分が動作します。</p>
-<p class="small">今後追加する機能：</p>
-<ul class="small">
-<li>公開情報からの案件調査</li>
-<li>サービスごとの利用条件・年齢条件の確認</li>
-<li>案件の比較と優先順位付け</li>
-<li>進捗状況の分析とレポート</li>
-</ul>
-<p class="small">※ 現時点ではAIとの接続や自動調査はまだ実装されていません。</p>
+<p class="small">現在のデータをJSONファイルとして保存・復元できます。定期的にバックアップしてください。</p>
+<div class="actions">
+<button onclick="exportData()">バックアップをダウンロード</button>
+<button class="secondary" onclick="document.getElementById('importFile').click()">バックアップを復元</button>
+<input id="importFile" type="file" accept=".json,application/json" style="display:none" onchange="importData(event)">
+</div>
 </section>
 
 <footer>
-データは現在使用しているブラウザ内に保存されます。
-他の端末との同期やバックアップはありません。
-個人情報・パスワード・ログイン情報は登録しないでください。
+Ver.2.0 / データは利用中のブラウザ内に保存されます。公開リポジトリに個人情報・認証情報を保存しないでください。
 </footer>
 </main>
 
 <script>
-const load = key => {
-try { return JSON.parse(localStorage.getItem(key)) || []; }
-catch { return []; }
-};
-let services = load("pah_services");
-let tasks = load("pah_tasks");
-let points = load("pah_points");
+function read(key){
+try{return JSON.parse(localStorage.getItem(key))||[]}
+catch{return []}
+}
+let services=read("pah_services").map(s=>({
+id:s.id,name:s.name,url:s.url||"",category:s.category||"未分類",
+age:s.age||"未確認",terms:s.terms||"未確認",memo:s.memo||""
+}));
+let tasks=read("pah_tasks");
+let points=read("pah_points");
 
+function safe(v){
+return String(v??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[c]);
+}
 function save(){
 localStorage.setItem("pah_services",JSON.stringify(services));
 localStorage.setItem("pah_tasks",JSON.stringify(tasks));
 localStorage.setItem("pah_points",JSON.stringify(points));
 render();
 }
-function addService(){
+function resetForm(){
+["editId","serviceName","serviceUrl","serviceAge","serviceMemo"].forEach(id=>document.getElementById(id).value="");
+document.getElementById("serviceCategory").value="未分類";
+document.getElementById("serviceTerms").value="未確認";
+}
+function saveService(){
+const id=document.getElementById("editId").value;
 const name=document.getElementById("serviceName").value.trim();
 const url=document.getElementById("serviceUrl").value.trim();
-if(!name){alert("サービス名を入力してください");return;}
-if(url && !/^https?:\/\//i.test(url)){
-alert("URLはhttps://から入力してください");return;
+if(!name){alert("サービス名を入力してください");return}
+if(url){
+try{
+const u=new URL(url);
+if(!["http:","https:"].includes(u.protocol))throw Error();
+}catch{alert("正しい公式URLを入力してください");return}
 }
-services.push({id:Date.now(),name,url});
-document.getElementById("serviceName").value="";
-document.getElementById("serviceUrl").value="";
+const data={
+name,url,
+category:document.getElementById("serviceCategory").value,
+age:document.getElementById("serviceAge").value.trim()||"未確認",
+terms:document.getElementById("serviceTerms").value,
+memo:document.getElementById("serviceMemo").value.trim()
+};
+if(id){
+services=services.map(s=>String(s.id)===id?{...s,...data}:s);
+}else{
+services.push({id:Date.now(),...data});
+}
+resetForm();
+save();
+}
+function editService(id){
+const s=services.find(x=>String(x.id)===String(id));
+if(!s)return;
+document.getElementById("editId").value=s.id;
+document.getElementById("serviceName").value=s.name;
+document.getElementById("serviceUrl").value=s.url;
+document.getElementById("serviceCategory").value=s.category;
+document.getElementById("serviceAge").value=s.age;
+document.getElementById("serviceTerms").value=s.terms;
+document.getElementById("serviceMemo").value=s.memo;
+window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteService(id){
+if(!confirm("このサービスを削除しますか？関連案件も削除されます。"))return;
+services=services.filter(s=>String(s.id)!==String(id));
+tasks=tasks.filter(t=>String(t.service)!==String(id));
 save();
 }
 function addTask(){
 const name=document.getElementById("taskName").value.trim();
 const service=document.getElementById("taskService").value;
 const value=Number(document.getElementById("taskPoints").value);
-if(!name || !service){alert("案件名とサービスを入力してください");return;}
-if(!Number.isFinite(value)||value<0){alert("ポイント数を正しく入力してください");return;}
-tasks.push({id:Date.now(),name,service,value,done:false});
+const deadline=document.getElementById("taskDeadline").value;
+if(!name||!service){alert("案件名とサービスを入力してください");return}
+if(!Number.isFinite(value)||value<0){alert("ポイント数を確認してください");return}
+tasks.push({id:Date.now(),name,service,value,deadline,done:false});
 document.getElementById("taskName").value="";
 document.getElementById("taskPoints").value="";
+document.getElementById("taskDeadline").value="";
 save();
+}
+function toggleTask(id){
+tasks=tasks.map(t=>t.id===id?{...t,done:!t.done}:t);save();
+}
+function deleteTask(id){
+tasks=tasks.filter(t=>t.id!==id);save();
 }
 function addPoints(){
 const value=Number(document.getElementById("pointAmount").value);
 const memo=document.getElementById("pointMemo").value.trim();
-if(!Number.isFinite(value)||value<=0){alert("正しいポイント数を入力してください");return;}
+if(!Number.isFinite(value)||value<=0){alert("正しいポイント数を入力してください");return}
 points.push({id:Date.now(),value,memo});
 document.getElementById("pointAmount").value="";
 document.getElementById("pointMemo").value="";
 save();
 }
-function deleteService(id){
-if(!confirm("このサービスを削除しますか？"))return;
-services=services.filter(s=>s.id!==id);
-tasks=tasks.filter(t=>t.service!==String(id));
-save();
-}
-function deleteTask(id){
-tasks=tasks.filter(t=>t.id!==id);save();
-}
 function deletePoint(id){
 points=points.filter(p=>p.id!==id);save();
 }
-function toggleTask(id){
-tasks=tasks.map(t=>t.id===id?{...t,done:!t.done}:t);
-save();
+function exportData(){
+const data={version:2,services,tasks,points};
+const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;a.download="poikatsu-backup.json";a.click();
+URL.revokeObjectURL(url);
 }
-function safe(text){
-return String(text).replace(/[&<>"']/g,c=>({
-"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-})[c]);
+function importData(event){
+const file=event.target.files[0];
+if(!file)return;
+const reader=new FileReader();
+reader.onload=()=>{
+try{
+const data=JSON.parse(reader.result);
+if(!data||!Array.isArray(data.services)||!Array.isArray(data.tasks)||!Array.isArray(data.points))throw Error();
+if(!confirm("現在のデータをバックアップの内容で置き換えます。よろしいですか？"))return;
+services=data.services;
+tasks=data.tasks;
+points=data.points;
+save();
+alert("復元しました");
+}catch{alert("読み込めないバックアップファイルです")}
+event.target.value="";
+};
+reader.readAsText(file);
 }
 function render(){
 document.getElementById("serviceCount").textContent=services.length;
 document.getElementById("taskCount").textContent=tasks.length;
-document.getElementById("totalPoints").textContent=
-points.reduce((a,p)=>a+p.value,0).toLocaleString()+" pt";
-document.getElementById("doneCount").textContent=
-tasks.filter(t=>t.done).length;
-
+document.getElementById("totalPoints").textContent=points.reduce((a,p)=>a+Number(p.value||0),0).toLocaleString()+" pt";
+document.getElementById("doneCount").textContent=tasks.filter(t=>t.done).length;
+const q=document.getElementById("searchService").value.toLowerCase();
+const cat=document.getElementById("filterCategory").value;
+const filtered=services.filter(s=>
+s.name.toLowerCase().includes(q)&&(!cat||s.category===cat)
+);
+document.getElementById("serviceList").innerHTML=filtered.length?
+`<table><tr><th>サービス</th><th>分類</th><th>利用条件</th><th>操作</th></tr>`+
+filtered.map(s=>`<tr>
+<td><b>${safe(s.name)}</b><br>${s.url?`<a href="${safe(s.url)}" target="_blank" rel="noopener noreferrer">公式サイト</a>`:"URL未登録"}<br><span class="small">${safe(s.memo)}</span></td>
+<td><span class="tag">${safe(s.category)}</span></td>
+<td>年齢：${safe(s.age)}<br><span class="tag ${s.terms==="確認済み"?"ok":s.terms==="利用対象外"?"warn":""}">${safe(s.terms)}</span></td>
+<td><div class="actions"><button onclick="editService(${s.id})">編集</button><button class="danger" onclick="deleteService(${s.id})">削除</button></div></td>
+</tr>`).join("")+"</table>":"<p class='small'>該当するサービスはありません。</p>";
 document.getElementById("taskService").innerHTML=
 '<option value="">サービスを選択</option>'+
 services.map(s=>`<option value="${s.id}">${safe(s.name)}</option>`).join("");
-
-document.getElementById("serviceList").innerHTML=services.length?
-`<table><tr><th>サービス</th><th>公式サイト</th><th>操作</th></tr>`+
-services.map(s=>`<tr>
-<td>${safe(s.name)}</td>
-<td>${s.url?`<a class="tag" href="${safe(s.url)}" target="_blank" rel="noopener noreferrer">公式サイト</a>`:"未登録"}</td>
-<td><button class="danger" onclick="deleteService(${s.id})">削除</button></td>
-</tr>`).join("")+"</table>":"<p class='small'>まだサービスはありません。</p>";
-
 document.getElementById("taskList").innerHTML=tasks.length?
-`<table><tr><th>案件</th><th>ポイント</th><th>進捗</th><th>操作</th></tr>`+
-tasks.map(t=>`<tr>
-<td>${safe(t.name)}</td>
-<td>${t.value.toLocaleString()} pt</td>
-<td>${t.done?"完了":"未完了"}</td>
-<td><div class="actions">
-<button onclick="toggleTask(${t.id})">${t.done?"戻す":"完了"}</button>
-<button class="danger" onclick="deleteTask(${t.id})">削除</button>
-</div></td>
-</tr>`).join("")+"</table>":"<p class='small'>まだ案件はありません。</p>";
-
+`<table><tr><th>案件</th><th>予定ポイント</th><th>期限</th><th>状態</th><th>操作</th></tr>`+
+tasks.map(t=>`<tr><td>${safe(t.name)}</td><td>${Number(t.value||0)} pt</td><td>${safe(t.deadline||"未設定")}</td><td>${t.done?"完了":"未完了"}</td><td><div class="actions"><button onclick="toggleTask(${t.id})">${t.done?"戻す":"完了"}</button><button class="danger" onclick="deleteTask(${t.id})">削除</button></div></td></tr>`).join("")+"</table>":"<p class='small'>案件はまだありません。</p>";
 document.getElementById("pointList").innerHTML=points.length?
 `<table><tr><th>ポイント</th><th>メモ</th><th>操作</th></tr>`+
-points.map(p=>`<tr>
-<td>${p.value.toLocaleString()} pt</td>
-<td>${safe(p.memo||"—")}</td>
-<td><button class="danger" onclick="deletePoint(${p.id})">削除</button></td>
-</tr>`).join("")+"</table>":"<p class='small'>まだ記録はありません。</p>";
+points.map(p=>`<tr><td>${Number(p.value||0)} pt</td><td>${safe(p.memo||"—")}</td><td><button class="danger" onclick="deletePoint(${p.id})">削除</button></td></tr>`).join("")+"</table>":"<p class='small'>記録はまだありません。</p>";
 }
-render();
+save();
 </script>
 </body>
 </html>
