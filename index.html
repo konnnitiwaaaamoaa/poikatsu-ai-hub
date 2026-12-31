@@ -40,7 +40,7 @@ footer{padding:30px 0;color:#8493a9;font-size:12px}
 <body>
 <header>
 <h1>✦ Poikatsu AI Hub</h1>
-<p>Personal Point Activity Management System / Version 3.0</p>
+<p>Personal Point Activity Management System / Version 4.0</p>
 </header>
 <main>
 
@@ -52,6 +52,36 @@ footer{padding:30px 0;color:#8493a9;font-size:12px}
 <div class="card"><div class="small">未着手</div><div class="number" id="notStartedCount">0</div></div>
 <div class="card"><div class="small">進行中</div><div class="number" id="progressCount">0</div></div>
 <div class="card"><div class="small">完了</div><div class="number" id="doneCount">0</div></div>
+</section>
+
+<h2>分析・統計 Ver.4</h2>
+<section class="cards">
+<div class="card">
+<div class="small">案件完了率</div>
+<div class="number" id="completionRate">0%</div>
+</div>
+<div class="card">
+<div class="small">期限切れ案件</div>
+<div class="number" id="overdueCount">0</div>
+</div>
+<div class="card">
+<div class="small">今月の獲得ポイント</div>
+<div class="number" id="monthlyPoints">0 pt</div>
+</div>
+<div class="card">
+<div class="small">記録済みポイント</div>
+<div class="number" id="analyzedPoints">0 pt</div>
+</div>
+</section>
+
+<h2>月別ポイント推移</h2>
+<section class="panel">
+<div id="monthlyChart"></div>
+</section>
+
+<h2>サービス別ポイント実績</h2>
+<section class="panel">
+<div id="serviceAnalytics"></div>
 </section>
 
 <h2>サービス登録・編集</h2>
@@ -141,6 +171,13 @@ footer{padding:30px 0;color:#8493a9;font-size:12px}
 <section class="panel">
 <div class="form">
 <input id="pointAmount" type="number" min="1" placeholder="獲得ポイント">
+
+<input id="pointDate" type="date">
+
+<select id="pointService">
+<option value="">サービス未指定</option>
+</select>
+
 <input id="pointMemo" placeholder="内容・メモ">
 </div>
 <div class="actions" style="margin-top:10px">
@@ -287,12 +324,35 @@ save();
 function addPoints(){
 const value=Number(document.getElementById("pointAmount").value);
 const memo=document.getElementById("pointMemo").value.trim();
-if(!Number.isFinite(value)||value<=0){alert("正しいポイント数を入力してください");return}
-points.push({id:Date.now(),value,memo});
+const date=document.getElementById("pointDate").value;
+const service=document.getElementById("pointService").value;
+
+if(!Number.isFinite(value)||value<=0){
+alert("正しいポイント数を入力してください");
+return;
+}
+
+if(!date){
+alert("獲得日を入力してください");
+return;
+}
+
+points.push({
+id:Date.now(),
+value,
+memo,
+date,
+service
+});
+
 document.getElementById("pointAmount").value="";
 document.getElementById("pointMemo").value="";
+document.getElementById("pointDate").value="";
+document.getElementById("pointService").value="";
+
 save();
 }
+
 
 function deletePoint(id){
 points=points.filter(p=>p.id!==id);
@@ -300,7 +360,7 @@ save();
 }
 
 function exportData(){
-const data={version:3,services,tasks,points};
+const data={version:4,services,tasks,points};
 const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
 const url=URL.createObjectURL(blob);
 const a=document.createElement("a");
@@ -336,6 +396,13 @@ event.target.value="";
 reader.readAsText(file);
 }
 
+// 今日の日付を自動入力
+const pointDateInput=document.getElementById("pointDate");
+
+if(pointDateInput){
+pointDateInput.value=new Date().toLocaleDateString("sv-SE");
+}
+
 function render(){
 document.getElementById("serviceCount").textContent=services.length;
 document.getElementById("taskCount").textContent=tasks.length;
@@ -367,7 +434,11 @@ filtered.map(s=>`<tr>
 document.getElementById("taskService").innerHTML=
 '<option value="">サービスを選択</option>'+
 services.map(s=>`<option value="${safe(s.id)}">${safe(s.name)}</option>`).join("");
-
+  
+document.getElementById("pointService").innerHTML=
+'<option value="">サービス未指定</option>'+
+services.map(s=>`<option value="${safe(s.id)}">${safe(s.name)}</option>`).join("");
+  
 document.getElementById("filterService").innerHTML=
 '<option value="">すべてのサービス</option>'+
 services.map(s=>`<option value="${safe(s.id)}">${safe(s.name)}</option>`).join("");
@@ -406,8 +477,111 @@ return `<tr>
 }).join("")+"</table>":"<p class='small'>該当する案件はありません。</p>";
 
 document.getElementById("pointList").innerHTML=points.length?
-`<table><tr><th>ポイント</th><th>メモ</th><th>操作</th></tr>`+
-points.map(p=>`<tr><td>${Number(p.value||0)} pt</td><td>${safe(p.memo||"—")}</td><td><button class="danger" onclick="deletePoint(${Number(p.id)})">削除</button></td></tr>`).join("")+"</table>":"<p class='small'>記録はまだありません。</p>";
+`<table>
+<tr>
+<th>獲得日</th>
+<th>サービス</th>
+<th>ポイント</th>
+<th>メモ</th>
+<th>操作</th>
+</tr>`+
+points.map(p=>{
+const serviceName=services.find(s=>
+String(s.id)===String(p.service)
+)?.name||"未指定";
+
+return `<tr>
+<td>${safe(p.date||"過去の記録")}</td>
+<td>${safe(serviceName)}</td>
+<td>${Number(p.value||0)} pt</td>
+<td>${safe(p.memo||"—")}</td>
+<td><button class="danger" onclick="deletePoint(${Number(p.id)})">削除</button></td>
+</tr>`;
+}).join("")+"</table>":"<p class='small'>記録はまだありません。</p>";
+
+
+// ===== Ver.4 分析機能 =====
+
+const completed=tasks.filter(t=>
+(t.status||(t.done?"完了":"未着手"))==="完了"
+).length;
+
+const completionRate=tasks.length?
+Math.round(completed/tasks.length*100):0;
+
+document.getElementById("completionRate").textContent=
+completionRate+"%";
+
+const todayString=new Date().toISOString().slice(0,10);
+
+const overdue=tasks.filter(t=>
+t.deadline&&
+t.deadline<todayString&&
+(t.status||(t.done?"完了":"未着手"))!=="完了"
+).length;
+
+document.getElementById("overdueCount").textContent=overdue;
+
+const datedPoints=points.filter(p=>
+p.date&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)
+);
+
+const now=new Date();
+const currentMonth=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+
+const monthlyTotal=datedPoints
+.filter(p=>p.date.startsWith(currentMonth))
+.reduce((sum,p)=>sum+Number(p.value||0),0);
+
+document.getElementById("monthlyPoints").textContent=
+monthlyTotal.toLocaleString()+" pt";
+
+document.getElementById("analyzedPoints").textContent=
+datedPoints.reduce((sum,p)=>sum+Number(p.value||0),0).toLocaleString()+" pt";
+
+// 月別ポイント（過去6か月）
+const months=[];
+
+for(let i=5;i>=0;i--){
+const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+const total=datedPoints
+.filter(p=>p.date.startsWith(key))
+.reduce((sum,p)=>sum+Number(p.value||0),0);
+
+months.push({key,total});
+}
+
+const maxMonthly=Math.max(1,...months.map(m=>m.total));
+
+document.getElementById("monthlyChart").innerHTML=
+months.map(m=>`
+<div style="margin:12px 0">
+<div>${m.key}：${m.total.toLocaleString()} pt</div>
+<div style="background:#303b50;border-radius:8px;height:16px">
+<div style="background:#62a8ff;width:${m.total/maxMonthly*100}%;height:16px;border-radius:8px"></div>
+</div>
+</div>
+`).join("");
+
+// サービス別ポイント
+const serviceTotals={};
+
+datedPoints.forEach(p=>{
+const key=p.service?String(p.service):"未指定";
+serviceTotals[key]=(serviceTotals[key]||0)+Number(p.value||0);
+});
+
+const serviceRows=Object.entries(serviceTotals);
+
+document.getElementById("serviceAnalytics").innerHTML=
+serviceRows.length?
+serviceRows.map(([id,total])=>{
+const name=id==="未指定"?"サービス未指定":
+services.find(s=>String(s.id)===id)?.name||"サービス未登録";
+return `<p>${safe(name)}：${total.toLocaleString()} pt</p>`;
+}).join(""):
+"<p class='small'>日付付きのポイント記録はまだありません。</p>";
 }
 
 render();
