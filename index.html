@@ -40,7 +40,7 @@ footer{padding:30px 0;color:#8493a9;font-size:12px}
 <body>
 <header>
 <h1>✦ Poikatsu AI Hub</h1>
-<p>Personal Point Activity Management System / Version 4.0</p>
+<p>Personal Point Activity Management System / Version 5.0</p>
 </header>
 <main>
 
@@ -53,7 +53,40 @@ footer{padding:30px 0;color:#8493a9;font-size:12px}
 <div class="card"><div class="small">進行中</div><div class="number" id="progressCount">0</div></div>
 <div class="card"><div class="small">完了</div><div class="number" id="doneCount">0</div></div>
 </section>
+<h2>AI分析アシスタント Ver.5</h2>
 
+<section class="panel">
+<h3>分析メニュー</h3>
+
+<p class="small">
+登録されたポイント・案件データをもとに、
+現在の状況と改善案を分析します。
+</p>
+
+<button onclick="runAIAnalysis()">
+AI分析を実行
+</button>
+
+<div id="aiAnalysisStatus" class="small">
+分析待機中
+</div>
+</section>
+
+<section class="panel">
+<h3>分析結果</h3>
+<div id="aiAnalysisResult">
+<p class="small">
+「AI分析を実行」を押すと分析結果が表示されます。
+</p>
+</div>
+</section>
+
+<section class="panel">
+<h3>今日のおすすめ行動</h3>
+<div id="aiRecommendations">
+<p class="small">まだ分析されていません。</p>
+</div>
+</section>
 <h2>分析・統計 Ver.4</h2>
 <section class="cards">
 <div class="card">
@@ -360,7 +393,7 @@ save();
 }
 
 function exportData(){
-const data={version:4,services,tasks,points};
+const data={version:5,services,tasks,points};
 const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
 const url=URL.createObjectURL(blob);
 const a=document.createElement("a");
@@ -401,6 +434,122 @@ const pointDateInput=document.getElementById("pointDate");
 
 if(pointDateInput){
 pointDateInput.value=new Date().toLocaleDateString("sv-SE");
+}
+function runAIAnalysis(){
+
+const statusOf=t=>t.status||(t.done?"完了":"未着手");
+
+const totalPoints=points.reduce(
+(sum,p)=>sum+Number(p.value||0),0
+);
+
+const completed=tasks.filter(
+t=>statusOf(t)==="完了"
+).length;
+
+const completionRate=tasks.length?
+Math.round(completed/tasks.length*100):0;
+
+const today=new Date().toLocaleDateString("sv-SE");
+
+const overdue=tasks.filter(t=>
+t.deadline&&
+t.deadline<today&&
+statusOf(t)!=="完了"
+);
+
+const highPriority=tasks.filter(t=>
+(t.priority||"中")==="高"&&
+statusOf(t)!=="完了"
+);
+
+const inProgress=tasks.filter(t=>
+statusOf(t)==="進行中"
+);
+
+const datedPoints=points.filter(p=>p.date);
+
+const currentMonth=today.slice(0,7);
+
+const monthlyPoints=datedPoints
+.filter(p=>p.date.startsWith(currentMonth))
+.reduce((sum,p)=>sum+Number(p.value||0),0);
+
+const serviceTotals={};
+
+datedPoints.forEach(p=>{
+const id=p.service?String(p.service):"未指定";
+serviceTotals[id]=(serviceTotals[id]||0)+Number(p.value||0);
+});
+
+const bestService=Object.entries(serviceTotals)
+.sort((a,b)=>b[1]-a[1])[0];
+
+let result=`
+<h3>現在の状況</h3>
+<p>登録サービス数：${services.length}</p>
+<p>登録案件数：${tasks.length}</p>
+<p>累計ポイント：${totalPoints.toLocaleString()} pt</p>
+<p>今月のポイント：${monthlyPoints.toLocaleString()} pt</p>
+<p>案件完了率：${completionRate}%</p>
+<p>進行中案件：${inProgress.length}件</p>
+<p>期限切れ案件：${overdue.length}件</p>
+<p>高優先度の未完了案件：${highPriority.length}件</p>
+`;
+
+if(bestService){
+const name=bestService[0]==="未指定"?
+"サービス未指定":
+services.find(s=>String(s.id)===bestService[0])?.name||"サービス未登録";
+
+result+=`<p>ポイント実績トップ：${safe(name)}（${bestService[1].toLocaleString()} pt）</p>`;
+}
+
+let recommendations=[];
+
+if(overdue.length){
+recommendations.push(
+"期限切れの案件を確認し、対応できるものから整理しましょう。"
+);
+}
+
+if(highPriority.length){
+recommendations.push(
+"優先度「高」の未完了案件を優先的に確認しましょう。"
+);
+}
+
+if(inProgress.length){
+recommendations.push(
+"進行中の案件を確認し、完了までに必要な作業を整理しましょう。"
+);
+}
+
+if(!tasks.length){
+recommendations.push(
+"まずは利用条件を確認したうえで、管理したい案件を登録しましょう。"
+);
+}
+
+if(!datedPoints.length){
+recommendations.push(
+"ポイントに獲得日を付けて記録すると、月別分析ができるようになります。"
+);
+}
+
+if(!recommendations.length){
+recommendations.push(
+"現在の登録データでは大きな未完了課題は見つかりません。定期的に状況を確認しましょう。"
+);
+}
+
+document.getElementById("aiAnalysisResult").innerHTML=result;
+
+document.getElementById("aiRecommendations").innerHTML=
+"<ul>"+recommendations.map(r=>`<li>${safe(r)}</li>`).join("")+"</ul>";
+
+document.getElementById("aiAnalysisStatus").textContent=
+"分析完了："+new Date().toLocaleString("ja-JP");
 }
 
 function render(){
