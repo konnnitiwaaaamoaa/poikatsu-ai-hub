@@ -497,7 +497,35 @@ serviceTotals[id]=(serviceTotals[id]||0)+Number(p.value||0);
 
 const bestService=Object.entries(serviceTotals)
 .sort((a,b)=>b[1]-a[1])[0];
+const datedTotalPoints=datedPoints.reduce(
+(sum,p)=>sum+Number(p.value||0),0
+);
 
+const serviceShare=Object.entries(serviceTotals).map(([id,total])=>{
+const name=id==="未指定"?"サービス未指定":
+services.find(s=>String(s.id)===id)?.name||"サービス未登録";
+
+const percentage=datedTotalPoints>0?
+Math.round(total/datedTotalPoints*100):0;
+
+return {name,total,percentage};
+}).sort((a,b)=>b.total-a.total);
+
+let serviceShareHTML="";
+
+if(serviceShare.length){
+serviceShareHTML=`
+<h3>サービス別ポイント構成比</h3>
+<ul>
+${serviceShare.map(s=>`
+<li>${safe(s.name)}：${s.percentage}%（${s.total.toLocaleString()} pt）</li>
+`).join("")}
+</ul>`;
+}else{
+serviceShareHTML=`
+<h3>サービス別ポイント構成比</h3>
+<p class="small">日付付きのポイント記録はまだありません。</p>`;
+}
 let result=`
 <h3>現在の状況</h3>
 <p>登録サービス数：${services.length}</p>
@@ -762,37 +790,7 @@ serviceTotals[key]=(serviceTotals[key]||0)+Number(p.value||0);
 });
 
 const serviceRows=Object.entries(serviceTotals);
-const datedTotalPoints=datedPoints.reduce(
-(sum,p)=>sum+Number(p.value||0),0
-);
 
-const serviceShare=serviceRows.map(([id,total])=>{
-const name=id==="未指定"?"サービス未指定":
-services.find(s=>String(s.id)===id)?.name||"サービス未登録";
-
-const percentage=datedTotalPoints>0?
-Math.round(total/datedTotalPoints*100):0;
-
-return {name,total,percentage};
-}).sort((a,b)=>b.total-a.total);
-let serviceShareHTML="";
-
-if(serviceShare.length){
-serviceShareHTML=`
-<h3>サービス別ポイント構成比</h3>
-<ul>
-${serviceShare.map(s=>`
-<li>
-${safe(s.name)}：
-${s.percentage}%（${s.total.toLocaleString()} pt）
-</li>
-`).join("")}
-</ul>`;
-}else{
-serviceShareHTML=`
-<h3>サービス別ポイント構成比</h3>
-<p class="small">日付付きのポイント記録はまだありません。</p>`;
-}
 document.getElementById("serviceAnalytics").innerHTML=
 serviceRows.length?
 serviceRows.map(([id,total])=>{
