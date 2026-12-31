@@ -487,7 +487,32 @@ const currentMonth=today.slice(0,7);
 const monthlyPoints=datedPoints
 .filter(p=>p.date.startsWith(currentMonth))
 .reduce((sum,p)=>sum+Number(p.value||0),0);
+// 前月比分析
+const todayDate=new Date(today+"T00:00:00");
 
+const thisMonthKey=
+todayDate.getFullYear()+"-"+
+String(todayDate.getMonth()+1).padStart(2,"0");
+
+const previousDate=
+new Date(todayDate.getFullYear(),todayDate.getMonth()-1,1);
+
+const previousMonthKey=
+previousDate.getFullYear()+"-"+
+String(previousDate.getMonth()+1).padStart(2,"0");
+
+const thisMonthPoints=datedPoints
+.filter(p=>p.date.startsWith(thisMonthKey))
+.reduce((sum,p)=>sum+Number(p.value||0),0);
+
+const previousMonthPoints=datedPoints
+.filter(p=>p.date.startsWith(previousMonthKey))
+.reduce((sum,p)=>sum+Number(p.value||0),0);
+
+const monthDifference=thisMonthPoints-previousMonthPoints;
+
+const monthGrowth=previousMonthPoints>0?
+Math.round(monthDifference/previousMonthPoints*100):null;
 const serviceTotals={};
 
 datedPoints.forEach(p=>{
@@ -532,6 +557,8 @@ let result=`
 <p>登録案件数：${tasks.length}</p>
 <p>累計ポイント：${totalPoints.toLocaleString()} pt</p>
 <p>今月のポイント：${monthlyPoints.toLocaleString()} pt</p>
+<p>前月のポイント：${previousMonthPoints.toLocaleString()} pt</p>
+<p>前月比：${monthDifference>=0?"+":""}${monthDifference.toLocaleString()} pt（${monthGrowth===null?"比較不可":(monthGrowth>=0?"+":"")+monthGrowth+"%"}）</p>
 <p>案件完了率：${completionRate}%</p>
 <p>進行中案件：${inProgress.length}件</p>
 <p>期限切れ案件：${overdue.length}件</p>
