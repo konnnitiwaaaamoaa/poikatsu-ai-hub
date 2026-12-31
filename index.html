@@ -1,209 +1,263 @@
-  const name = String(x.name ?? "").trim();
-    const value = Number(x.value ?? 0);
-    const deadline = String(x.deadline || "");
-    if (!name || name.length > 160 || !Number.isFinite(value) || value < 0 || value > MAX_POINTS ||
-        (deadline && !validDate(deadline))) {
-      if (strict) throw new Error("案件名・ポイント数・期限が不正です");
-      storageWarnings.push("不正な案件項目を読み飛ばしました"); continue;
-    }
-    let id = validId(x.id) ? Number(x.id) : makeId(out);
-    if (used.has(String(id))) {
-      if (strict) throw new Error("案件IDが重複しています");
-      id = makeId(out);
-    }
-    out.push({
-      id, name, service:String(x.service || ""),
-      value, deadline,
-      priority:["高","中","低"].includes(x.priority) ? x.priority : "中",
-      status:["未着手","進行中","完了"].includes(x.status) ? x.status : (x.done ? "完了" : "未着手")
-    });
-    used.add(String(id));
-  }
-  return out;
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101522">
+<title>Poikatsu AI Hub Ver.8</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101522;color:#edf1fa;font-family:Arial,sans-serif;line-height:1.55}
+header{padding:22px 5%;background:#192235;border-bottom:1px solid #303c50}
+header h1{margin:0;font-size:23px}
+header p,.small{color:#a8b5c9;font-size:13px}
+main{max-width:1150px;margin:auto;padding:24px 5%}
+h2{font-size:18px;margin-top:30px}
+h3{font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.card,.panel{background:#1b2639;border:1px solid #303c50;border-radius:12px;padding:17px}
+.number{font-size:26px;font-weight:bold;margin-top:10px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+input,select,textarea,button{width:100%;padding:11px;border-radius:7px;border:1px solid #46536a;background:#111b2c;color:white;font-size:14px}
+textarea{resize:vertical;min-height:70px}
+button{background:#3769d6;border:0;cursor:pointer}
+button:hover{opacity:.85}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #8fc4ff;outline-offset:2px}
+.secondary{background:#34445d}
+.danger{background:#963b4c}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+.actions button{width:auto}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+th,td{text-align:left;padding:12px 7px;border-bottom:1px solid #344057;vertical-align:top}
+th{color:#aab9d0}
+.tag{display:inline-block;padding:4px 8px;background:#273d5c;border-radius:5px;font-size:11px}
+.ok{background:#194c3d;color:#9af0c6}
+.warn{background:#58451d;color:#ffe09a}
+.bad{background:#642d3c;color:#ffc0ca}
+.muted{color:#a8b5c9}
+a{color:#8fc4ff}
+footer{padding:30px 0;color:#8493a9;font-size:12px}
+.result-item{padding:12px;margin:9px 0;background:#202e44;border-radius:8px}
+.result-item p{margin:6px 0}
+.bar-bg{background:#303b50;border-radius:8px;height:16px;overflow:hidden}
+.bar-fill{background:#62a8ff;height:16px;border-radius:8px}
+.notice{padding:10px 12px;border-radius:8px;background:#58451d;color:#ffe09a;margin:10px 0}
+.wide{overflow-x:auto}
+.notice-error{background:#642d3c;color:#ffc0ca;border:1px solid #a94d61}
+button:disabled{opacity:.55;cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:#8796ad}
+@media(max-width:600px){main{padding:16px 4%}.card,.panel{padding:13px}.actions button{flex:1}}
+@media(max-width:600px){table{font-size:11px}th,td{padding:9px 4px}}
+</style>
+</head>
+<body>
+<header>
+<h1>✦ Poikatsu AI Hub</h1>
+<p>Personal Point Activity Management System / Version 8.0</p>
+</header>
+<main>
+<div id="storageNotice" class="notice notice-error" role="alert" hidden></div>
+<h2>ダッシュボード</h2>
+<section class="cards">
+<div class="card"><div class="small">登録サービス</div><div class="number" id="serviceCount">0</div></div>
+<div class="card"><div class="small">総案件数</div><div class="number" id="taskCount">0</div></div>
+<div class="card"><div class="small">獲得ポイント</div><div class="number" id="totalPoints">0 pt</div></div>
+<div class="card"><div class="small">未着手</div><div class="number" id="notStartedCount">0</div></div>
+<div class="card"><div class="small">進行中</div><div class="number" id="progressCount">0</div></div>
+<div class="card"><div class="small">完了</div><div class="number" id="doneCount">0</div></div>
+</section>
+
+<h2>案件分析アシスタント Ver.8</h2>
+<section class="panel">
+<h3>分析メニュー</h3>
+<p class="small">登録されたポイント・案件データをもとに、状況や管理上の優先順位を分析します。</p>
+<button type="button" onclick="runAIAnalysis()">分析を実行</button>
+<div id="aiAnalysisStatus" class="small" aria-live="polite">分析待機中</div>
+<p class="small">※この版は登録データに基づくルール式分析です。生成AI接続・外部サービス操作・ポイント獲得の自動実行はまだ行いません。</p>
+</section>
+<section class="panel">
+<h3>分析結果</h3>
+<div id="aiAnalysisResult"><p class="small">分析結果はここに表示されます。</p></div>
+</section>
+<section class="panel">
+<h3>今日のおすすめ行動</h3>
+<div id="aiRecommendations"><p class="small">まだ分析されていません。</p></div>
+</section>
+
+<h2>分析・統計</h2>
+<section class="cards">
+<div class="card"><div class="small">案件完了率</div><div class="number" id="completionRate">0%</div></div>
+<div class="card"><div class="small">期限切れ案件</div><div class="number" id="overdueCount">0</div></div>
+<div class="card"><div class="small">今月の獲得ポイント</div><div class="number" id="monthlyPoints">0 pt</div></div>
+<div class="card"><div class="small">記録済みポイント</div><div class="number" id="analyzedPoints">0 pt</div></div>
+</section>
+<h2>月別ポイント推移</h2>
+<section class="panel"><div id="monthlyChart"></div></section>
+<h2>サービス別ポイント実績</h2>
+<section class="panel"><div id="serviceAnalytics"></div></section>
+
+<h2>サービス登録・編集</h2>
+<section class="panel">
+<input type="hidden" id="editId">
+<div class="form">
+<input id="serviceName" maxlength="120" placeholder="サービス名">
+<input id="serviceUrl" maxlength="2048" placeholder="公式URL（任意）">
+<select id="serviceCategory">
+<option value="未分類">カテゴリーを選択</option><option>アンケート</option><option>ポイントサイト</option><option>買い物・ショッピング</option><option>学習・教育</option><option>その他</option>
+</select>
+<input id="serviceAge" maxlength="100" placeholder="最低利用年齢（例：18歳・未確認）">
+<select id="serviceTerms"><option value="未確認">規約確認：未確認</option><option value="確認済み">規約確認：確認済み</option><option value="利用対象外">利用対象外</option></select>
+<textarea id="serviceMemo" maxlength="2000" placeholder="利用条件・メモ"></textarea>
+</div>
+<div class="actions" style="margin-top:12px"><button type="button" onclick="saveService()">保存する</button><button type="button" class="secondary" onclick="resetForm()">入力をクリア</button></div>
+<p class="small">利用前に公式規約と年齢条件を確認してください。</p>
+</section>
+
+<h2>サービス一覧</h2>
+<section class="panel">
+<div class="form">
+<input id="searchService" maxlength="120" placeholder="サービス名で検索" oninput="render()">
+<select id="filterCategory" onchange="render()"><option value="">すべてのカテゴリー</option><option>アンケート</option><option>ポイントサイト</option><option>買い物・ショッピング</option><option>学習・教育</option><option>その他</option><option>未分類</option></select>
+</div>
+<div class="wide" id="serviceList"></div>
+</section>
+
+<h2>案件管理</h2>
+<section class="panel">
+<div class="form">
+<input id="taskName" maxlength="160" placeholder="案件名">
+<select id="taskService"><option value="">サービスを選択</option></select>
+<input id="taskPoints" type="number" min="0" max="1000000000" step="1" placeholder="予定ポイント">
+<input id="taskDeadline" type="date">
+<select id="taskPriority"><option value="中">優先度：中</option><option value="高">優先度：高</option><option value="低">優先度：低</option></select>
+</div>
+<div class="actions" style="margin-top:10px"><button type="button" onclick="addTask()">案件を登録</button></div>
+<div class="form" style="margin-top:18px">
+<input id="searchTask" maxlength="160" placeholder="案件名で検索" oninput="render()" aria-label="案件名で検索">
+<select id="filterStatus" onchange="render()"><option value="">すべての進捗</option><option value="未着手">未着手</option><option value="進行中">進行中</option><option value="完了">完了</option></select>
+<select id="filterService" onchange="render()"><option value="">すべてのサービス</option></select>
+<select id="filterPriority" onchange="render()"><option value="">すべての優先度</option><option value="高">優先度：高</option><option value="中">優先度：中</option><option value="低">優先度：低</option></select>
+</div>
+<div class="wide" id="taskList"></div>
+</section>
+
+<h2>ポイント記録</h2>
+<section class="panel">
+<div class="form">
+<input id="pointAmount" type="number" min="1" max="1000000000" step="1" placeholder="獲得ポイント">
+<input id="pointDate" type="date">
+<select id="pointService"><option value="">サービス未指定</option></select>
+<input id="pointMemo" maxlength="500" placeholder="内容・メモ">
+</div>
+<div class="actions" style="margin-top:10px"><button type="button" onclick="addPoints()">記録する</button></div>
+<div class="wide" id="pointList"></div>
+</section>
+
+<h2>データのバックアップ</h2>
+<section class="panel">
+<p class="small">データをJSONファイルとして保存・復元できます。復元すると現在のデータはバックアップの内容に置き換わります。</p>
+<div class="actions">
+<button type="button" onclick="exportData()">バックアップをダウンロード</button>
+<button type="button" class="secondary" onclick="document.getElementById('importFile').click()">バックアップを復元</button>
+<input id="importFile" type="file" accept=".json,application/json" style="display:none" onchange="importData(event)">
+</div>
+</section>
+<p class="small">安全設計：このアプリはポイント獲得を保証せず、外部サービスへのログイン・応募・アンケート回答・本人確認を自動実行しません。各サービスの公式規約と年齢条件を必ず確認してください。</p>
+<footer>Poikatsu AI Hub Ver.8.0 / データは利用中のブラウザ内に保存されます。</footer>
+</main>
+
+<script>
+"use strict";
+
+// ===== 定数・基本データ =====
+const STORAGE_KEYS = { services:"pah_services", tasks:"pah_tasks", points:"pah_points" };
+const MAX_RECORDS = 20000;
+const MAX_POINTS = 1000000000;
+let idCounter = 0;
+let storageWarnings = [];
+let storageLoadFailed = false;
+
+function localDateKey(date = new Date()) {
+  return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
 }
-function normalizePoints(data, strict = false) {
-  if (!Array.isArray(data) || data.length > MAX_RECORDS) throw new Error("ポイントデータの件数または形式が不正です");
+function validDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(value+"T00:00:00");
+  return !Number.isNaN(d.getTime()) && localDateKey(d) === value;
+}
+function validUrl(value) {
+  if (value === "") return true;
+  try {
+    const u = new URL(value);
+    return (u.protocol === "http:" || u.protocol === "https:") && !!u.hostname;
+  } catch { return false; }
+}
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+function validId(value) {
+  return value !== null && value !== undefined && String(value).trim() !== "" &&
+    Number.isSafeInteger(Number(value)) && Number(value) > 0;
+}
+function makeId(existing = []) {
+  const used = new Set(existing.filter(Boolean).map(x => String(x.id)));
+  let id;
+  do { id = Date.now()*1000 + (++idCounter); }
+  while (!Number.isSafeInteger(id) || used.has(String(id)));
+  return id;
+}
+function read(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error("配列形式ではありません");
+    return parsed;
+  } catch (error) {
+    storageLoadFailed = true;
+    storageWarnings.push(key+" の読み込みに失敗しました。元データを上書きしないでください。");
+    console.error("Storage read error:", key, error);
+    return [];
+  }
+}
+function normalizeServices(data, strict = false) {
+  if (!Array.isArray(data) || data.length > MAX_RECORDS) throw new Error("サービスデータの件数または形式が不正です");
   const out = [], used = new Set();
   for (const x of data) {
     if (!x || typeof x !== "object" || Array.isArray(x)) {
-      if (strict) throw new Error("不正なポイント項目があります");
-      storageWarnings.push("不正なポイント項目を読み飛ばしました"); continue;
+      if (strict) throw new Error("不正なサービス項目があります");
+      storageWarnings.push("不正なサービス項目を読み飛ばしました"); continue;
     }
-    const value = Number(x.value);
-    const date = String(x.date || "");
-    if (!Number.isSafeInteger(value) || value <= 0 || value > MAX_POINTS ||
-        (date && !validDate(date))) {
-      if (strict) throw new Error("ポイント数または日付が不正です");
-      storageWarnings.push("不正なポイント項目を読み飛ばしました"); continue;
+    const name = String(x.name ?? "").trim(), url = String(x.url ?? "").trim();
+    if (!name || name.length > 120 || url.length > 2048 || !validUrl(url)) {
+      if (strict) throw new Error("サービス名またはURLが不正です");
+      storageWarnings.push("不正なサービス項目を読み飛ばしました"); continue;
     }
     let id = validId(x.id) ? Number(x.id) : makeId(out);
     if (used.has(String(id))) {
-      if (strict) throw new Error("ポイントIDが重複しています");
+      if (strict) throw new Error("サービスIDが重複しています");
       id = makeId(out);
     }
     out.push({
-      id, value, memo:String(x.memo || "").slice(0,500),
-      date, service:String(x.service || "")
+      id, name, url,
+      category:String(x.category || "未分類").slice(0,80),
+      age:String(x.age || "未確認").slice(0,100),
+      terms:["未確認","確認済み","利用対象外"].includes(x.terms) ? x.terms : "未確認",
+      memo:String(x.memo || "").slice(0,2000)
     });
     used.add(String(id));
   }
   return out;
 }
-
-let services = normalizeServices(read(STORAGE_KEYS.services));
-let tasks = normalizeTasks(read(STORAGE_KEYS.tasks));
-let points = normalizePoints(read(STORAGE_KEYS.points));
-
-function statusOf(task) {
-  return task.status || (task.done ? "完了" : "未着手");
-}
-function sumPoints(list) {
-  return list.reduce((sum, item) => sum + (Number.isSafeInteger(item.value) && item.value > 0 ? item.value : 0), 0);
-}
-function getServiceName(id) {
-  if (!id) return "サービス未指定";
-  const service = services.find(s => String(s.id) === String(id));
-  return service ? service.name : "削除済みサービス";
-}
-function save() {
-  const oldValues = {};
-  try {
-    for (const key of Object.values(STORAGE_KEYS)) oldValues[key] = localStorage.getItem(key);
-    localStorage.setItem(STORAGE_KEYS.services, JSON.stringify(services));
-    localStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(tasks));
-    localStorage.setItem(STORAGE_KEYS.points, JSON.stringify(points));
-    render();
-    return true;
-  } catch (error) {
-    for (const key of Object.values(STORAGE_KEYS)) {
-      try {
-        if (oldValues[key] === null || oldValues[key] === undefined) localStorage.removeItem(key);
-        else localStorage.setItem(key, oldValues[key]);
-      } catch (rollbackError) {
-        console.error("Storage rollback failed:", rollbackError);
-      }
-    }
-    alert("保存に失敗しました。ブラウザの空き容量を確認してください。変更を保存できていない可能性があります。");
-    console.error("Storage save error:", error);
-    return false;
-  }
-}
-
-// ===== サービス管理 =====
-function resetForm() {
-  ["editId","serviceName","serviceUrl","serviceAge","serviceMemo"].forEach(id => {
-    document.getElementById(id).value = "";
-  });
-  document.getElementById("serviceCategory").value = "未分類";
-  document.getElementById("serviceTerms").value = "未確認";
-}
-function saveService() {
-  const id = document.getElementById("editId").value;
-  const name = document.getElementById("serviceName").value.trim();
-  const url = document.getElementById("serviceUrl").value.trim();
-  if (!name || name.length > 120) return alert("サービス名を1〜120文字で入力してください");
-  if (url && !validUrl(url)) return alert("http:// または https:// で始まる正しいURLを入力してください");
-
-  const data = {
-    name, url,
-    category:document.getElementById("serviceCategory").value,
-    age:document.getElementById("serviceAge").value.trim() || "未確認",
-    terms:document.getElementById("serviceTerms").value,
-    memo:document.getElementById("serviceMemo").value.trim()
-  };
-  const before = services;
-  if (id) {
-    if (!services.some(s => String(s.id) === id)) return alert("編集対象のサービスが見つかりません");
-    services = services.map(s => String(s.id) === id ? {...s,...data} : s);
-  } else {
-    services = [...services,{id:makeId(services),...data}];
-  }
-  if (save()) resetForm();
-  else services = before;
-}
-function editService(id) {
-  const s = services.find(x => String(x.id) === String(id));
-  if (!s) return alert("サービスが見つかりません");
-  document.getElementById("editId").value = s.id;
-  document.getElementById("serviceName").value = s.name;
-  document.getElementById("serviceUrl").value = s.url;
-  document.getElementById("serviceCategory").value = s.category;
-  document.getElementById("serviceAge").value = s.age;
-  document.getElementById("serviceTerms").value = s.terms;
-  document.getElementById("serviceMemo").value = s.memo;
-  window.scrollTo({top:0,behavior:"smooth"});
-}
-function deleteService(id) {
-  if (!confirm("このサービスを削除しますか？関連案件も削除されます。ポイント履歴は残ります。")) return;
-  const beforeServices = services, beforeTasks = tasks;
-  services = services.filter(s => String(s.id) !== String(id));
-  tasks = tasks.filter(t => String(t.service) !== String(id));
-  if (!save()) { services = beforeServices; tasks = beforeTasks; }
-  else if (String(document.getElementById("editId").value) === String(id)) resetForm();
-}
-
-// ===== 案件管理 =====
-function addTask() {
-  const name = document.getElementById("taskName").value.trim();
-  const service = document.getElementById("taskService").value;
-  const rawValue = document.getElementById("taskPoints").value;
-  const value = Number(rawValue);
-  const deadline = document.getElementById("taskDeadline").value;
-  const priority = document.getElementById("taskPriority").value;
-  if (!name || name.length > 160 || !service) return alert("案件名とサービスを入力してください");
-  if (rawValue === "" || !Number.isSafeInteger(value) || value < 0 || value > MAX_POINTS) return alert("0〜1,000,000,000の整数ポイントを入力してください");
-  if (deadline && !validDate(deadline)) return alert("期限の日付を確認してください");
-  if (!services.some(s => String(s.id) === service)) return alert("選択したサービスが見つかりません");
-  const before = tasks;
-  tasks = [...tasks,{id:makeId(tasks),name,service,value,deadline,priority,status:"未着手"}];
-  if (save()) {
-    document.getElementById("taskName").value = "";
-    document.getElementById("taskPoints").value = "";
-    document.getElementById("taskDeadline").value = "";
-    document.getElementById("taskPriority").value = "中";
-  } else tasks = before;
-}
-function changeStatus(id,value) {
-  if (!["未着手","進行中","完了"].includes(value)) return;
-  const before = tasks;
-  tasks = tasks.map(t => String(t.id) === String(id) ? {...t,status:value,done:value === "完了"} : t);
-  if (!save()) tasks = before;
-}
-function deleteTask(id) {
-  if (!confirm("この案件を削除しますか？")) return;
-  const before = tasks;
-  tasks = tasks.filter(t => String(t.id) !== String(id));
-  if (!save()) tasks = before;
-}
-
-// ===== ポイント記録 =====
-function addPoints() {
-  const rawValue = document.getElementById("pointAmount").value;
-  const value = Number(rawValue);
-  const memo = document.getElementById("pointMemo").value.trim();
-  const date = document.getElementById("pointDate").value;
-  const service = document.getElementById("pointService").value;
-  if (rawValue === "" || !Number.isSafeInteger(value) || value <= 0 || value > MAX_POINTS) return alert("1〜1,000,000,000の整数ポイントを入力してください");
-  if (!validDate(date)) return alert("獲得日を正しく入力してください");
-  if (service && !services.some(s => String(s.id) === service)) return alert("選択したサービスが見つかりません");
-  const before = points;
-  points = [...points,{id:makeId(points),value,memo,date,service}];
-  if (save()) {
-    document.getElementById("pointAmount").value = "";
-    document.getElementById("pointMemo").value = "";
-    document.getElementById("pointDate").value = localDateKey();
-    document.getElementById("pointService").value = "";
-  } else points = before;
-}
-function deletePoint(id) {
-  if (!confirm("このポイント記録を削除しますか？")) return;
-  const before = points;
-  points = points.filter(p => String(p.id) !== String(id));
-  if (!save()) points = before;
-}
+function normalizeTasks(data, strict = false) {
+  if (!Array.isArray(data) || data.length > MAX_RECORDS) throw new Error("案件データの件数または形式が不正です");
+  const out = [], used = new Set();
+  for (const x of data) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) {
       if (strict) throw new Error("不正な案件項目があります");
-      storageWarnings.push("不正な案件項目を読み飛ばしました");
-      continue;
+      storageWarnings.push("不正な案件項目を読み飛ばしました"); continue;
     }
     const name = String(x.name ?? "").trim(), value = Number(x.value ?? 0), deadline = String(x.deadline || "");
     if (!name || name.length > 160 || !Number.isFinite(value) || value < 0 || value > MAX_POINTS || !Number.isInteger(value) || (deadline && !validDate(deadline))) {
@@ -264,9 +318,21 @@ function getServiceName(id) {
 
 // ===== 保存処理 =====
 function persist(next) {
+  if (storageLoadFailed) {
+    alert("保存データの読み込みに失敗したため、安全のため保存を停止しています。元データを消さないよう、バックアップやブラウザの保存状態を先に確認してください。");
+    return false;
+  }
   const old = {};
+  // 先に全キーの状態を取得。取得に失敗した場合は、復元不能な上書きをしない。
   try {
     for (const key of Object.values(STORAGE_KEYS)) old[key] = localStorage.getItem(key);
+  } catch (snapshotError) {
+    storageLoadFailed = true;
+    console.error("Storage snapshot error:", snapshotError);
+    alert("保存領域を安全に確認できませんでした。データ保護のため保存を停止しました。");
+    return false;
+  }
+  try {
     localStorage.setItem(STORAGE_KEYS.services, JSON.stringify(next.services));
     localStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(next.tasks));
     localStorage.setItem(STORAGE_KEYS.points, JSON.stringify(next.points));
@@ -277,20 +343,13 @@ function persist(next) {
     console.error("Save error:", error);
     for (const key of Object.values(STORAGE_KEYS)) {
       try {
-        if (old[key] === null || old[key] === undefined) localStorage.removeItem(key);
+        if (old[key] === null) localStorage.removeItem(key);
         else localStorage.setItem(key, old[key]);
       } catch (rollbackError) {
         console.error("Rollback error:", rollbackError);
       }
     }
-    alert("保存に失敗しました。容量やブラウザの保存設定を確認してください。保存状態を再読み込みします。");
-    try {
-      storageWarnings = [];
-      services = normalizeServices(read(STORAGE_KEYS.services));
-      tasks = normalizeTasks(read(STORAGE_KEYS.tasks));
-      points = normalizePoints(read(STORAGE_KEYS.points));
-      render();
-    } catch (reloadError) { console.error(reloadError); }
+    alert("保存に失敗しました。保存容量やブラウザの設定を確認してください。元のデータへの復元を試みました。");
     return false;
   }
 }
@@ -404,11 +463,11 @@ function deletePoint(id) {
 // ===== バックアップ =====
 function exportData() {
   try {
-    const data = { version:7, exportedAt:new Date().toISOString(), services, tasks, points };
+    const data = { app:"Poikatsu AI Hub", version:8, exportedAt:new Date().toISOString(), services, tasks, points };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type:"application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = "poikatsu-backup-v7.json";
+    a.href = url; a.download = "poikatsu-backup-v8.json";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (error) {
@@ -454,154 +513,81 @@ function importData(event) {
   };
   reader.readAsText(file);
 }
+
 // ===== 優先順位判定 =====
 function evaluateTask(t, today) {
   const priorityScore = { "高":30, "中":20, "低":10 };
   let score = priorityScore[t.priority] || 20;
   const reasons = [];
   let daysLeft = null;
-
   if (t.deadline && validDate(t.deadline)) {
     const deadlineDate = new Date(t.deadline+"T00:00:00");
     const todayDate = new Date(today+"T00:00:00");
     daysLeft = Math.round((deadlineDate - todayDate) / 86400000);
-
-    if (daysLeft < 0) {
-      score += 60;
-      reasons.push("期限切れのため状況確認が必要");
-    } else if (daysLeft === 0) {
-      score += 50;
-      reasons.push("期限が今日");
-    } else if (daysLeft <= 3) {
-      score += 40;
-      reasons.push("期限まで3日以内");
-    } else if (daysLeft <= 7) {
-      score += 25;
-      reasons.push("期限まで7日以内");
-    }
-  } else {
-    reasons.push("期限未設定");
-  }
-
-  if (statusOf(t) === "進行中") {
-    score += 5;
-    reasons.push("進行中の案件");
-  }
-
+    if (daysLeft < 0) { score += 60; reasons.push("期限切れのため状況確認が必要"); }
+    else if (daysLeft === 0) { score += 50; reasons.push("期限が今日"); }
+    else if (daysLeft <= 3) { score += 40; reasons.push("期限まで3日以内"); }
+    else if (daysLeft <= 7) { score += 25; reasons.push("期限まで7日以内"); }
+  } else reasons.push("期限未設定");
+  if (statusOf(t) === "進行中") { score += 5; reasons.push("進行中の案件"); }
   const value = Math.max(0, Number(t.value) || 0);
   const pointsScore = Math.min(20, Math.round(Math.log10(value + 1) * 5));
   score += pointsScore;
-
   if (value > 0) reasons.push("予定ポイント："+value.toLocaleString()+" pt");
-
   const service = services.find(s => String(s.id) === String(t.service));
   let condition = "利用条件の確認が必要";
-
   if (!service) condition = "サービス未登録";
   else if (service.terms === "利用対象外") condition = "利用対象外";
   else if (service.terms === "確認済み") condition = "規約確認済み・年齢条件は別途確認";
-
-  return {
-    ...t,
-    score,
-    daysLeft,
-    reasons,
-    condition,
-    excluded:!!service && service.terms === "利用対象外"
-  };
+  return { ...t, score, daysLeft, reasons, condition, excluded:!!service && service.terms === "利用対象外" };
 }
-
 function getRankedTasks(today) {
-  return tasks
-    .filter(t => statusOf(t) !== "完了")
+  return tasks.filter(t => statusOf(t) !== "完了")
     .map(t => evaluateTask(t, today))
     .filter(t => !t.excluded)
-    .sort((a,b) =>
-      b.score-a.score ||
+    .sort((a,b) => b.score-a.score ||
       (a.daysLeft ?? 9999)-(b.daysLeft ?? 9999) ||
-      a.name.localeCompare(b.name, "ja")
-    );
+      a.name.localeCompare(b.name, "ja"));
 }
 
 // ===== 分析 =====
 function runAIAnalysis() {
   const today = localDateKey();
   const total = sumPoints(points);
-
   const completed = tasks.filter(t => statusOf(t) === "完了").length;
-  const completionRate = tasks.length
-    ? Math.round(completed / tasks.length * 100)
-    : 0;
-
-  const overdue = tasks.filter(t =>
-    validDate(t.deadline) &&
-    t.deadline < today &&
-    statusOf(t) !== "完了"
-  );
-
+  const completionRate = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+  const overdue = tasks.filter(t => validDate(t.deadline) && t.deadline < today && statusOf(t) !== "完了");
   const upcoming = tasks.filter(t => {
     if (!validDate(t.deadline) || statusOf(t) === "完了") return false;
-
-    const diff = Math.round(
-      (new Date(t.deadline+"T00:00:00") -
-      new Date(today+"T00:00:00")) / 86400000
-    );
-
+    const diff = Math.round((new Date(t.deadline+"T00:00:00") - new Date(today+"T00:00:00")) / 86400000);
     return diff >= 0 && diff <= 3;
   });
-
-  const highPriority = tasks.filter(t =>
-    t.priority === "高" && statusOf(t) !== "完了"
-  );
-
+  const highPriority = tasks.filter(t => t.priority === "高" && statusOf(t) !== "完了");
   const inProgress = tasks.filter(t => statusOf(t) === "進行中");
-
-  const dated = points.filter(p =>
-    validDate(p.date) &&
-    Number.isSafeInteger(p.value) &&
-    p.value > 0
-  );
-
+  const dated = points.filter(p => validDate(p.date) && Number.isSafeInteger(p.value) && p.value > 0);
   const monthKey = today.slice(0,7);
   const monthly = sumPoints(dated.filter(p => p.date.startsWith(monthKey)));
-
   const d = new Date(today+"T00:00:00");
   const prev = new Date(d.getFullYear(), d.getMonth()-1, 1);
   const prevKey = prev.getFullYear()+"-"+String(prev.getMonth()+1).padStart(2,"0");
-
   const previous = sumPoints(dated.filter(p => p.date.startsWith(prevKey)));
   const diff = monthly - previous;
-
-  let growthText = previous > 0
-    ? ((diff >= 0 ? "+" : "") + Math.round(diff / previous * 100) + "%")
-    : (monthly === 0
-      ? "今月・前月ともに0 pt"
-      : "前月が0 ptのため増減率は算出できません");
+  let growthText = previous > 0 ? ((diff >= 0 ? "+" : "") + Math.round(diff / previous * 100) + "%") :
+    (monthly === 0 ? "今月・前月ともに0 pt" : "前月が0 ptのため増減率は算出できません");
 
   const totals = new Map();
-
   dated.forEach(p => {
     const key = p.service ? String(p.service) : "";
     totals.set(key, (totals.get(key) || 0) + p.value);
   });
-
   const datedTotal = sumPoints(dated);
-
   const shares = [...totals.entries()].map(([id,value]) => ({
-    name:getServiceName(id),
-    total:value,
+    name:getServiceName(id), total:value,
     percentage:datedTotal ? Math.round(value / datedTotal * 100) : 0
   })).sort((a,b) => b.total-a.total);
-
   const ranked = getRankedTasks(today);
-
-  const excluded = tasks.filter(t =>
-    statusOf(t) !== "完了" &&
-    services.some(s =>
-      String(s.id) === String(t.service) &&
-      s.terms === "利用対象外"
-    )
-  );
+  const excluded = tasks.filter(t => statusOf(t) !== "完了" &&
+    services.some(s => String(s.id) === String(t.service) && s.terms === "利用対象外"));
 
   let html = `<h3>現在の状況</h3>
   <p>登録サービス数：${services.length}</p>
@@ -614,91 +600,39 @@ function runAIAnalysis() {
   <p>進行中案件：${inProgress.length}件</p>
   <p>期限切れ案件：${overdue.length}件</p>
   <p>高優先度の未完了案件：${highPriority.length}件</p>`;
-
-  if (shares.length) {
-    html += `<p>ポイント実績トップ：${safe(shares[0].name)}（${shares[0].total.toLocaleString()} pt）</p>`;
-  }
-
+  if (shares.length) html += `<p>ポイント実績トップ：${safe(shares[0].name)}（${shares[0].total.toLocaleString()} pt）</p>`;
   html += "<h3>サービス別ポイント構成比</h3>";
-
-  html += shares.length
-    ? "<ul>"+shares.map(s =>
-        `<li>${safe(s.name)}：${s.percentage}%（${s.total.toLocaleString()} pt）</li>`
-      ).join("")+"</ul>"
-    : '<p class="small">日付付きのポイント記録はまだありません。</p>';
-
+  html += shares.length ? "<ul>"+shares.map(s => `<li>${safe(s.name)}：${s.percentage}%（${s.total.toLocaleString()} pt）</li>`).join("")+"</ul>" :
+    '<p class="small">日付付きのポイント記録はまだありません。</p>';
   html += "<h3>期限間近の案件</h3>";
-
-  html += upcoming.length
-    ? "<ul>"+upcoming.map(t =>
-        `<li>${safe(t.name)}（期限：${safe(t.deadline)}）</li>`
-      ).join("")+"</ul>"
-    : '<p class="small">3日以内に期限を迎える未完了案件はありません。</p>';
-
+  html += upcoming.length ? "<ul>"+upcoming.map(t => `<li>${safe(t.name)}（期限：${safe(t.deadline)}）</li>`).join("")+"</ul>" :
+    '<p class="small">3日以内に期限を迎える未完了案件はありません。</p>';
   html += "<h3>管理上の優先順位</h3>";
-
   if (ranked.length) {
     html += ranked.slice(0,5).map((t,i) => {
       const service = services.find(s => String(s.id) === String(t.service));
-
-      const label = t.daysLeft === null
-        ? "期限未設定"
-        : t.daysLeft < 0
-          ? Math.abs(t.daysLeft)+"日超過"
-          : t.daysLeft === 0
-            ? "本日期限"
-            : "残り"+t.daysLeft+"日";
-
-      return `<div class="result-item">
-      <b>${i+1}位：${safe(t.name)}</b>
-      <p>判定スコア：${t.score}点</p>
-      <p>サービス：${safe(service ? service.name : "サービス未登録")}</p>
-      <p>期限：${safe(label)}</p>
-      <p>理由：${t.reasons.map(safe).join("・")}</p>
-      <p class="small">利用条件：${safe(t.condition)}</p>
-      </div>`;
+      const label = t.daysLeft === null ? "期限未設定" : t.daysLeft < 0 ? Math.abs(t.daysLeft)+"日超過" : t.daysLeft === 0 ? "本日期限" : "残り"+t.daysLeft+"日";
+      return `<div class="result-item"><b>${i+1}位：${safe(t.name)}</b>
+      <p>判定スコア：${t.score}点</p><p>サービス：${safe(service ? service.name : "サービス未登録")}</p>
+      <p>期限：${safe(label)}</p><p>理由：${t.reasons.map(safe).join("・")}</p>
+      <p class="small">利用条件：${safe(t.condition)}</p></div>`;
     }).join("");
-  } else {
-    html += '<p class="small">現在、優先順位を付ける対象案件はありません。</p>';
-  }
-
-  if (excluded.length) {
-    html += '<h3>利用対象外として登録されている案件</h3>' +
-      '<p class="small">これらは優先順位の候補から除外しています。</p><ul>' +
-      excluded.map(t => `<li>${safe(t.name)}</li>`).join("") +
-      "</ul>";
-  }
-
+  } else html += '<p class="small">現在、優先順位を付ける対象案件はありません。</p>';
+  if (excluded.length) html += '<h3>利用対象外として登録されている案件</h3><p class="small">これらは優先順位の候補から除外しています。</p><ul>'+excluded.map(t => `<li>${safe(t.name)}</li>`).join("")+"</ul>";
   document.getElementById("aiAnalysisResult").innerHTML = html;
 
   const recommendations = [];
-
   if (overdue.length) recommendations.push("期限切れ案件の状況を確認しましょう。");
   if (upcoming.length) recommendations.push("3日以内に期限を迎える案件の進捗を確認しましょう。");
   if (ranked.length) recommendations.push("管理上の優先順位が高い案件から、期限や条件を確認しましょう。");
-
-  if (tasks.some(t =>
-    statusOf(t) !== "完了" &&
-    !services.some(s =>
-      String(s.id) === String(t.service) &&
-      s.terms === "確認済み"
-    )
-  )) {
+  if (tasks.some(t => statusOf(t) !== "完了" && !services.some(s => String(s.id) === String(t.service) && s.terms === "確認済み"))) {
     recommendations.push("未完了案件のサービス規約・年齢条件を公式情報で確認しましょう。");
   }
-
   if (!tasks.length) recommendations.push("まずは管理したい案件を登録しましょう。");
   if (!dated.length) recommendations.push("ポイントを獲得したら、日付とサービスを記録すると月別分析に反映されます。");
-
-  if (!recommendations.length) {
-    recommendations.push("現在の登録データでは、特に確認が必要な項目はありません。定期的に状況を確認しましょう。");
-  }
-
-  document.getElementById("aiRecommendations").innerHTML =
-    "<ul>"+recommendations.map(r => `<li>${safe(r)}</li>`).join("")+"</ul>";
-
-  document.getElementById("aiAnalysisStatus").textContent =
-    "分析完了："+new Date().toLocaleString("ja-JP");
+  if (!recommendations.length) recommendations.push("現在の登録データでは、特に確認が必要な項目はありません。定期的に状況を確認しましょう。");
+  document.getElementById("aiRecommendations").innerHTML = "<ul>"+recommendations.map(r => `<li>${safe(r)}</li>`).join("")+"</ul>";
+  document.getElementById("aiAnalysisStatus").textContent = "分析完了："+new Date().toLocaleString("ja-JP");
 }
 
 // ===== 画面表示 =====
@@ -706,58 +640,28 @@ function render() {
   const taskSelect = document.getElementById("taskService");
   const pointSelect = document.getElementById("pointService");
   const filterSelect = document.getElementById("filterService");
-
-  const oldTask = taskSelect.value;
-  const oldPoint = pointSelect.value;
-  const oldFilter = filterSelect.value;
-
+  const oldTask = taskSelect.value, oldPoint = pointSelect.value, oldFilter = filterSelect.value;
   document.getElementById("serviceCount").textContent = services.length;
   document.getElementById("taskCount").textContent = tasks.length;
-
-  document.getElementById("totalPoints").textContent =
-    sumPoints(points).toLocaleString()+" pt";
-
-  document.getElementById("notStartedCount").textContent =
-    tasks.filter(t => statusOf(t) === "未着手").length;
-
-  document.getElementById("progressCount").textContent =
-    tasks.filter(t => statusOf(t) === "進行中").length;
-
-  document.getElementById("doneCount").textContent =
-    tasks.filter(t => statusOf(t) === "完了").length;
+  document.getElementById("totalPoints").textContent = sumPoints(points).toLocaleString()+" pt";
+  document.getElementById("notStartedCount").textContent = tasks.filter(t => statusOf(t) === "未着手").length;
+  document.getElementById("progressCount").textContent = tasks.filter(t => statusOf(t) === "進行中").length;
+  document.getElementById("doneCount").textContent = tasks.filter(t => statusOf(t) === "完了").length;
 
   const query = document.getElementById("searchService").value.trim().toLocaleLowerCase("ja");
   const category = document.getElementById("filterCategory").value;
+  const filtered = services.filter(s => s.name.toLocaleLowerCase("ja").includes(query) && (!category || s.category === category));
+  document.getElementById("serviceList").innerHTML = filtered.length ?
+    '<table><thead><tr><th>サービス</th><th>分類</th><th>利用条件</th><th>操作</th></tr></thead><tbody>'+
+    filtered.map(s => `<tr><td><b>${safe(s.name)}</b><br>${s.url ? `<a href="${safe(s.url)}" target="_blank" rel="noopener noreferrer">公式サイト</a>` : "URL未登録"}<br><span class="small">${safe(s.memo)}</span></td>
+    <td><span class="tag">${safe(s.category)}</span></td><td>年齢：${safe(s.age)}<br><span class="tag">${safe(s.terms)}</span></td>
+    <td><div class="actions"><button type="button" onclick="editService(${s.id})">編集</button><button type="button" class="danger" onclick="deleteService(${s.id})">削除</button></div></td></tr>`).join("")+
+    "</tbody></table>" : '<p class="small">該当するサービスはありません。</p>';
 
-  const filtered = services.filter(s =>
-    s.name.toLocaleLowerCase("ja").includes(query) &&
-    (!category || s.category === category)
-  );
-
-  document.getElementById("serviceList").innerHTML = filtered.length
-    ? '<table><thead><tr><th>サービス</th><th>分類</th><th>利用条件</th><th>操作</th></tr></thead><tbody>'+
-      filtered.map(s =>
-        `<tr>
-        <td><b>${safe(s.name)}</b><br>
-        ${s.url ? `<a href="${safe(s.url)}" target="_blank" rel="noopener noreferrer">公式サイト</a>` : "URL未登録"}
-        <br><span class="small">${safe(s.memo)}</span></td>
-        <td><span class="tag">${safe(s.category)}</span></td>
-        <td>年齢：${safe(s.age)}<br><span class="tag">${safe(s.terms)}</span></td>
-        <td><div class="actions">
-        <button type="button" onclick="editService(${s.id})">編集</button>
-        <button type="button" class="danger" onclick="deleteService(${s.id})">削除</button>
-        </div></td></tr>`
-      ).join("")+"</tbody></table>"
-    : '<p class="small">該当するサービスはありません。</p>';
-
-  const options = services.map(s =>
-    `<option value="${s.id}">${safe(s.name)}</option>`
-  ).join("");
-
+  const options = services.map(s => `<option value="${s.id}">${safe(s.name)}</option>`).join("");
   taskSelect.innerHTML = '<option value="">サービスを選択</option>'+options;
   pointSelect.innerHTML = '<option value="">サービス未指定</option>'+options;
   filterSelect.innerHTML = '<option value="">すべてのサービス</option>'+options;
-
   if (services.some(s => String(s.id) === oldTask)) taskSelect.value = oldTask;
   if (services.some(s => String(s.id) === oldPoint)) pointSelect.value = oldPoint;
   if (services.some(s => String(s.id) === oldFilter)) filterSelect.value = oldFilter;
@@ -765,138 +669,79 @@ function render() {
   const status = document.getElementById("filterStatus").value;
   const serviceFilter = filterSelect.value;
   const priority = document.getElementById("filterPriority").value;
+  const taskQuery = document.getElementById("searchTask").value.trim().toLocaleLowerCase("ja");
   const today = localDateKey();
+  const visible = tasks.filter(t => (!taskQuery || t.name.toLocaleLowerCase("ja").includes(taskQuery)) && (!status || statusOf(t) === status) && (!serviceFilter || String(t.service) === serviceFilter) && (!priority || t.priority === priority));
+  document.getElementById("taskList").innerHTML = visible.length ?
+    '<table><thead><tr><th>案件</th><th>予定ポイント</th><th>期限</th><th>優先度</th><th>進捗</th><th>操作</th></tr></thead><tbody>'+
+    visible.map(t => {
+      const valid = validDate(t.deadline);
+      const days = valid ? Math.round((new Date(t.deadline+"T00:00:00")-new Date(today+"T00:00:00"))/86400000) : null;
+      const label = !valid ? "未設定" : days < 0 ? "期限切れ" : days <= 3 ? "期限間近" : t.deadline;
+      const cls = days !== null && days < 0 ? "bad" : days !== null && days <= 3 ? "warn" : "";
+      return `<tr><td>${safe(t.name)}<br><span class="small">${safe(getServiceName(t.service))}</span></td>
+      <td>${t.value.toLocaleString()} pt</td><td><span class="tag ${cls}">${safe(label)}</span></td><td>${safe(t.priority)}</td>
+      <td><select aria-label="${safe(t.name)}の進捗" onchange="changeStatus(${t.id},this.value)">
+      <option value="未着手" ${statusOf(t)==="未着手"?"selected":""}>未着手</option>
+      <option value="進行中" ${statusOf(t)==="進行中"?"selected":""}>進行中</option>
+      <option value="完了" ${statusOf(t)==="完了"?"selected":""}>完了</option></select></td>
+      <td><button type="button" class="danger" onclick="deleteTask(${t.id})">削除</button></td></tr>`;
+    }).join("")+"</tbody></table>" : '<p class="small">該当する案件はありません。</p>';
 
-  const visible = tasks.filter(t =>
-    (!status || statusOf(t) === status) &&
-    (!serviceFilter || String(t.service) === serviceFilter) &&
-    (!priority || t.priority === priority)
-  );
-
-  document.getElementById("taskList").innerHTML = visible.length
-    ? '<table><thead><tr><th>案件</th><th>予定ポイント</th><th>期限</th><th>優先度</th><th>進捗</th><th>操作</th></tr></thead><tbody>'+
-      visible.map(t => {
-        const valid = validDate(t.deadline);
-
-        const days = valid
-          ? Math.round((new Date(t.deadline+"T00:00:00") -
-              new Date(today+"T00:00:00")) / 86400000)
-          : null;
-
-        const label = !valid
-          ? "未設定"
-          : days < 0
-            ? "期限切れ"
-            : days <= 3
-              ? "期限間近"
-              : t.deadline;
-
-        const cls = days !== null && days < 0
-          ? "bad"
-          : days !== null && days <= 3
-            ? "warn"
-            : "";
-
-        return `<tr>
-        <td>${safe(t.name)}<br><span class="small">${safe(getServiceName(t.service))}</span></td>
-        <td>${t.value.toLocaleString()} pt</td>
-        <td><span class="tag ${cls}">${safe(label)}</span></td>
-        <td>${safe(t.priority)}</td>
-        <td><select aria-label="${safe(t.name)}の進捗" onchange="changeStatus(${t.id},this.value)">
-        <option value="未着手" ${statusOf(t)==="未着手"?"selected":""}>未着手</option>
-        <option value="進行中" ${statusOf(t)==="進行中"?"selected":""}>進行中</option>
-        <option value="完了" ${statusOf(t)==="完了"?"selected":""}>完了</option>
-        </select></td>
-        <td><button type="button" class="danger" onclick="deleteTask(${t.id})">削除</button></td>
-        </tr>`;
-      }).join("")+"</tbody></table>"
-    : '<p class="small">該当する案件はありません。</p>';
-
-  document.getElementById("pointList").innerHTML = points.length
-    ? '<table><thead><tr><th>獲得日</th><th>サービス</th><th>ポイント</th><th>メモ</th><th>操作</th></tr></thead><tbody>'+
-      points.slice()
-        .sort((a,b) => (b.date || "").localeCompare(a.date || "") || b.id-a.id)
-        .map(p =>
-          `<tr>
-          <td>${safe(validDate(p.date) ? p.date : "過去の記録")}</td>
-          <td>${safe(getServiceName(p.service))}</td>
-          <td>${p.value.toLocaleString()} pt</td>
-          <td>${safe(p.memo || "—")}</td>
-          <td><button type="button" class="danger" onclick="deletePoint(${p.id})">削除</button></td>
-          </tr>`
-        ).join("")+"</tbody></table>"
-    : '<p class="small">記録はまだありません。</p>';
+  document.getElementById("pointList").innerHTML = points.length ?
+    '<table><thead><tr><th>獲得日</th><th>サービス</th><th>ポイント</th><th>メモ</th><th>操作</th></tr></thead><tbody>'+
+    points.slice().sort((a,b) => (b.date || "").localeCompare(a.date || "") || b.id-a.id).map(p =>
+      `<tr><td>${safe(validDate(p.date) ? p.date : "過去の記録")}</td><td>${safe(getServiceName(p.service))}</td>
+      <td>${p.value.toLocaleString()} pt</td><td>${safe(p.memo || "—")}</td>
+      <td><button type="button" class="danger" onclick="deletePoint(${p.id})">削除</button></td></tr>`).join("")+
+    "</tbody></table>" : '<p class="small">記録はまだありません。</p>';
 
   const completed = tasks.filter(t => statusOf(t) === "完了").length;
-
-  document.getElementById("completionRate").textContent =
-    (tasks.length ? Math.round(completed/tasks.length*100) : 0)+"%";
-
-  document.getElementById("overdueCount").textContent =
-    tasks.filter(t =>
-      validDate(t.deadline) &&
-      t.deadline < today &&
-      statusOf(t) !== "完了"
-    ).length;
-
+  document.getElementById("completionRate").textContent = (tasks.length ? Math.round(completed/tasks.length*100) : 0)+"%";
+  document.getElementById("overdueCount").textContent = tasks.filter(t => validDate(t.deadline) && t.deadline < today && statusOf(t) !== "完了").length;
   const dated = points.filter(p => validDate(p.date));
   const month = today.slice(0,7);
-
-  document.getElementById("monthlyPoints").textContent =
-    sumPoints(dated.filter(p => p.date.startsWith(month))).toLocaleString()+" pt";
-
-  document.getElementById("analyzedPoints").textContent =
-    sumPoints(dated).toLocaleString()+" pt";
+  document.getElementById("monthlyPoints").textContent = sumPoints(dated.filter(p => p.date.startsWith(month))).toLocaleString()+" pt";
+  document.getElementById("analyzedPoints").textContent = sumPoints(dated).toLocaleString()+" pt";
 
   const now = new Date();
   const months = [];
-
   for (let i=5;i>=0;i--) {
     const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
     const key = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
-    months.push({
-      key,
-      total:sumPoints(dated.filter(p => p.date.startsWith(key)))
-    });
+    months.push({ key, total:sumPoints(dated.filter(p => p.date.startsWith(key))) });
   }
-
   const max = Math.max(1, ...months.map(m => m.total));
-
-  document.getElementById("monthlyChart").innerHTML =
-    months.map(m =>
-      `<div style="margin:12px 0">
-      <div>${safe(m.key)}：${m.total.toLocaleString()} pt</div>
-      <div class="bar-bg">
-      <div class="bar-fill" style="width:${Math.max(0,Math.min(100,m.total/max*100))}%"></div>
-      </div>
-      </div>`
-    ).join("");
+  document.getElementById("monthlyChart").innerHTML = months.map(m =>
+    `<div style="margin:12px 0"><div>${safe(m.key)}：${m.total.toLocaleString()} pt</div>
+    <div class="bar-bg"><div class="bar-fill" style="width:${Math.max(0,Math.min(100,m.total/max*100))}%"></div></div></div>`
+  ).join("");
 
   const totals = new Map();
-
   dated.forEach(p => {
     const key = p.service ? String(p.service) : "";
     totals.set(key, (totals.get(key)||0)+p.value);
   });
-
   const rows = [...totals.entries()].sort((a,b) => b[1]-a[1]);
-
-  document.getElementById("serviceAnalytics").innerHTML = rows.length
-    ? rows.map(([id,total]) =>
-        `<p>${safe(getServiceName(id))}：${total.toLocaleString()} pt</p>`
-      ).join("")
-    : '<p class="small">日付付きのポイント記録はまだありません。</p>';
-
+  document.getElementById("serviceAnalytics").innerHTML = rows.length ?
+    rows.map(([id,total]) => `<p>${safe(getServiceName(id))}：${total.toLocaleString()} pt</p>`).join("") :
+    '<p class="small">日付付きのポイント記録はまだありません。</p>';
   runAIAnalysis();
 }
 
 // ===== 初回表示 =====
 document.getElementById("pointDate").value = localDateKey();
+window.addEventListener("storage", event => {
+  if (Object.values(STORAGE_KEYS).includes(event.key)) {
+    document.getElementById("aiAnalysisStatus").textContent = "別のタブでデータが変更されました。誤上書きを防ぐため、このタブを再読み込みしてください。";
+  }
+});
 render();
-
 if (storageWarnings.length) {
-  document.getElementById("aiAnalysisStatus").textContent =
-    "注意：一部の保存データを読み込めませんでした。バックアップを確認してください。";
+  const notice = document.getElementById("storageNotice");
+  notice.hidden = false;
+  notice.textContent = storageWarnings.join(" / ") + (storageLoadFailed ? " 安全のため保存機能を停止しました。" : " 不正な項目のみ読み飛ばしています。");
+  document.getElementById("aiAnalysisStatus").textContent = "注意：保存データに問題があります。画面上の警告を確認してください。";
   console.warn("Storage warnings:", storageWarnings);
 }
 </script>
